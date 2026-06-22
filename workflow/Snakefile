@@ -1,0 +1,13 @@
+configfile: "config/config.yaml"
+
+include: "rules/common.smk"
+include: "rules/ref.smk"
+
+rule all:
+    input:
+        expand(
+            "results/{sample}/{sample}.g.vcf.gz",
+            sample=samples.index,
+        ),
+
+include: "rules/haplotyper.smk"

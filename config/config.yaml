@@ -1,0 +1,29 @@
+# CRAM-to-gVCF pipeline configuration
+
+# ---- Samples ----
+# samples.tsv columns: sample, cram
+samples: config/samples.tsv
+
+# ---- Reference genome ----
+# Auto-downloaded from Ensembl on first run (cached thereafter).
+#   species: gallus_gallus          # chicken GRCg7b
+#   species: homo_sapiens            # human
+#   species: mus_musculus            # mouse
+ref:
+  species: gallus_gallus
+  build: bGalGal1.mat.broiler.GRCg7b
+  release: 113
+  genome: resources/genome.fasta
+
+# ---- Sentieon license ----
+sentieon:
+  license: ycfz-2258-V7:8990
+
+# ---- BQSR (optional) ----
+bqsr:
+  enable: false
+  known_sites: resources/variation.noiupac.vcf.gz
+
+# ---- Haplotyper parameters ----
+haplotyper:
+  extra: "--emit_conf=30 --call_conf=30"
