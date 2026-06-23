@@ -3,3 +3,4 @@ channels:
   - bioconda
 dependencies:
   - samtools=1.21=h50ea8bc_0
+  - bcftools=1.21

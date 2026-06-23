@@ -19,11 +19,6 @@ ref:
 sentieon:
   license: ycfz-2258-V7:8990
 
-# ---- BQSR (optional) ----
-bqsr:
-  enable: false
-  known_sites: resources/variation.noiupac.vcf.gz
-
 # ---- Haplotyper parameters ----
 haplotyper:
   extra: "--emit_conf=30 --call_conf=30"

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Snakemake pipeline that converts deduplicated CRAM files to per-sample gVCFs using Sentieon Haplotyper. Optionally runs BQSR with Sentieon QualCal before variant calling.
+Snakemake pipeline that converts deduplicated CRAM files to per-sample gVCFs using Sentieon Haplotyper, followed by joint genotyping and hard filtration.
 
 ## Commands
 
@@ -22,41 +22,39 @@ snakemake --cores 32 --use-conda --wrapper-prefix <your-wrapper-prefix> results/
 snakemake --cores 32 --use-conda --wrapper-prefix <your-wrapper-prefix> -R <rule_name>
 ```
 
-`--wrapper-prefix` is required for the Ensembl reference download wrappers (`get_genome`, `get_known_variation`). The `--use-conda` flag auto-creates conda environments from the YAML files in `workflow/envs/`.
+`--wrapper-prefix` is required for the Ensembl reference download wrapper (`get_genome`). The `--use-conda` flag auto-creates conda environments from the YAML files in `workflow/envs/`.
 
 ## Architecture
 
 ```
 config/
-  config.yaml          # Pipeline configuration (species, build, BQSR toggle, Sentieon license)
+  config.yaml          # Pipeline configuration (species, build, Sentieon license)
   samples.tsv          # Tab-separated: sample name → CRAM path
 workflow/
   Snakefile            # Entry point — wires config, rules, and target outputs
   rules/
     common.smk         # Loads samples.tsv into a pandas DataFrame; sets wildcard constraints
-    ref.smk            # Reference genome download (Ensembl), indexing (samtools faidx/dict),
-                       #   and optional known-sites download + IUPAC cleanup (BQSR-only)
-    haplotyper.smk     # sentieon_qualcal (BQSR, conditional) and sentieon_haplotyper (GVCF calling)
+    ref.smk            # Reference genome download (Ensembl) and indexing (samtools faidx/dict)
+    haplotyper.smk     # sentieon_haplotyper — per-sample GVCF calling
+    joint.smk          # sentieon_gvcftyper + bcftools_filter — joint genotyping and hard filtration
   envs/
     sentieon.yaml      # sentieon=202503
-    samtools.yaml      # samtools=1.21
-    rbt.yaml           # rust-bio-tools + bcftools (IUPAC code removal)
+    samtools.yaml      # samtools=1.21 + bcftools
 ```
 
 ### Data flow
 
 1. `get_genome` → `genome_faidx` + `genome_dict`: Downloads reference FASTA from Ensembl and indexes it. These steps use `cache: True` to skip re-download on subsequent runs.
 
-2. **BQSR path** (only when `config["bqsr"]["enable"]` is true):
-   `get_known_variation` → `remove_iupac_codes` → `tabix_known_variants` → `sentieon_qualcal` (produces per-sample recalibration tables)
+2. `sentieon_haplotyper`: Calls variants in GVCF mode per sample.
 
-3. `sentieon_haplotyper`: Calls variants in GVCF mode. If BQSR is enabled, the recalibration table from step 2 is passed via `-q`; otherwise BQSR is skipped.
+3. `sentieon_gvcftyper` → `bcftools_filter`: Joint genotyping combines all per-sample gVCFs into a multi-sample VCF, then hard-filtered with bcftools.
 
 ### Key design decisions
 
 - **Sample-driven**: `common.smk` reads `config/samples.tsv` into a pandas DataFrame. All per-sample rules use `lambda w: samples.loc[w.sample, "cram"]` to resolve inputs from wildcards.
-- **Conditional BQSR**: `haplotyper.smk` checks `config["bqsr"]["enable"]` at parse time to conditionally define `sentieon_qualcal` and inject the `recal` input into `sentieon_haplotyper`.
 - **Reference caching**: Reference download/indexing rules use `cache: True`, meaning their outputs persist across pipeline runs. Delete `resources/` to force re-download.
 - **Sentieon license**: Passed via the `SENTIEON_LICENSE` environment variable; configured in `config.yaml` under `sentieon.license`.
-- **Wrapper versioning**: Ensembl wrappers are pinned to `v4.3.0/bio/reference/ensembl-*`.
-- **Thread count**: Both Sentieon rules default to 32 threads. Adjust via `--cores` or individual rule `threads:` directives.
+- **Wrapper versioning**: Ensembl wrapper is pinned to `v4.3.0/bio/reference/ensembl-sequence`.
+- **Thread count**: Sentieon rules default to 32 threads. Adjust via `--cores` or individual rule `threads:` directives.
+- **Joint calling and filtration always-on**: GVCFtyper and bcftools_filter run automatically on all samples; no config toggle.

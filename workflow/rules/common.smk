@@ -4,3 +4,4 @@ samples = pd.read_table(config["samples"], dtype=str).set_index("sample", drop=F
 
 wildcard_constraints:
     sample="|".join(samples.index),
+    vartype=r"snps|indels",

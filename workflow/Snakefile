@@ -9,5 +9,7 @@ rule all:
             "results/{sample}/{sample}.g.vcf.gz",
             sample=samples.index,
         ),
+        "results/joint/joint.filtered.vcf.gz",
 
 include: "rules/haplotyper.smk"
+include: "rules/joint.smk"

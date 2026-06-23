@@ -2,8 +2,8 @@
 
 CRAM → gVCF pipeline built with **Snakemake** and **Sentieon**.
 
-Takes deduplicated CRAM files (e.g. from `fastq-to-cram`), optionally runs BQSR,
-and generates per-sample gVCFs using Sentieon Haplotyper.
+Takes deduplicated CRAM files (e.g. from `fastq-to-cram`), generates per-sample
+gVCFs using Sentieon Haplotyper, then joint genotyping and hard filtration.
 
 ## Quick start
 
@@ -15,8 +15,6 @@ snakemake --cores 32 --use-conda --wrapper-prefix <your-wrapper-prefix>
 ```
 
 The reference genome is auto-downloaded from Ensembl on first run and cached.
-When BQSR is enabled, known variation sites are also auto-downloaded from Ensembl
-(`--cache` enables reuse across runs).
 
 ## Input
 
@@ -31,9 +29,14 @@ When BQSR is enabled, known variation sites are also auto-downloaded from Ensemb
 
 ```
 results/
-└── {sample}/
-    ├── {sample}.g.vcf.gz          # Sample-level gVCF
-    └── {sample}.g.vcf.gz.tbi      # Index
+├── {sample}/
+│   ├── {sample}.g.vcf.gz          # Sample-level gVCF
+│   └── {sample}.g.vcf.gz.tbi      # Index
+└── joint/
+    ├── joint.vcf.gz               # Joint-called multi-sample VCF
+    ├── joint.vcf.gz.tbi
+    ├── joint.filtered.vcf.gz      # Hard-filtered VCF
+    └── joint.filtered.vcf.gz.tbi
 ```
 
 ## Configuration
@@ -52,10 +55,6 @@ ref:
 sentieon:
   license: <your-license-server:port>
 
-bqsr:
-  enable: false
-  known_sites: resources/variation.noiupac.vcf.gz   # auto-downloaded from Ensembl
-
 haplotyper:
   extra: "--emit_conf=30 --call_conf=30"
 ```
@@ -66,9 +65,11 @@ haplotyper:
 |------|------|------|
 | Reference download | `get_genome` | Ensembl wrapper (cached) |
 | Reference indexing | `genome_faidx`, `genome_dict` | samtools (cached) |
-| Known-sites download | `get_known_variation`, `remove_iupac_codes`, `tabix_known_variants` | Ensembl + rbt (cached, BQSR only) |
-| BQSR | `sentieon_qualcal` | Sentieon QualCal (optional) |
 | Variant calling | `sentieon_haplotyper` | Sentieon Haplotyper (GVCF mode) |
+| Joint genotyping | `sentieon_gvcftyper` | Sentieon GVCFtyper |
+| Split SNPs/INDELs | `bcftools_split` | bcftools view |
+| Variant filtration | `bcftools_filter` | bcftools filter (SNP/INDEL-specific) |
+| Merge filtered | `bcftools_concat` | bcftools concat |
 
 ## Requirements
 
