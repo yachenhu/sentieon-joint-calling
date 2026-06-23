@@ -1,9 +1,10 @@
-# cram-to-gvcf
+# sentieon-joint-calling
 
-CRAM → gVCF pipeline built with **Snakemake** and **Sentieon**.
+CRAM → joint VCF pipeline built with **Snakemake** and **Sentieon**.
 
 Takes deduplicated CRAM files (e.g. from `fastq-to-cram`), generates per-sample
-gVCFs using Sentieon Haplotyper, then joint genotyping and hard filtration.
+gVCFs using Sentieon Haplotyper, then joint genotyping and hard filtration
+with separate SNP/INDEL thresholds.
 
 ## Quick start
 
